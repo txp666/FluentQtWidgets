@@ -138,6 +138,7 @@ const std::vector<Expectation> kIntended = {
     {"CustomColorSettingCard/icon+text", "sizeHint.h", "hint only: the QScrollArea hint follows the scroll widget, which the port builds differently; measured, collapsed (311x70) and expanded at 640 px (244 px offscreen, 232 px on macOS; tst_settings) match"},
     {"ExpandGroupSettingCard/icon+text", "sizeHint.h", "hint only: the QScrollArea hint follows the scroll widget, which the port builds differently; measured, collapsed and expanded (both 95x70, no groups) match"},
     {"SimpleExpandGroupSettingCard/icon+text", "sizeHint.h", "hint only: the QScrollArea hint follows the scroll widget, which the port builds differently; measured, collapsed and expanded (both 95x70, no groups) match"},
+    {"MessageBoxBase/default", "size.w sizeHint.w", "equal-width dialog actions reserve room for the wider Cancel label and 12 px padding on both buttons"},
     // clang-format on
 };
 

@@ -27,9 +27,9 @@ QToolButton[fqw="TextToolButton"],
 QToolButton[fqw="RoundToolButton"],
 QToolButton[fqw="HyperlinkToolButton"] {
     color: black;
-    background: rgba(255, 255, 255, 0.7);
-    border: 1px solid rgba(0, 0, 0, 0.073);
-    border-bottom: 1px solid rgba(0, 0, 0, 0.183);
+    background: rgba(255, 255, 255, 0.85);
+    border: 1px solid rgba(0, 0, 0, 0.14);
+    border-bottom: 1px solid rgba(0, 0, 0, 0.24);
     border-radius: 5px;
     padding: 5px 12px 6px 12px;
     outline: none;
@@ -141,7 +141,7 @@ QToolButton[fqw="FolderRemoveButton"]:pressed,
 QToolButton[fqw="SplitDropButton"]:pressed {
     color: rgba(0, 0, 0, 0.63);
     background: rgba(249, 249, 249, 0.3);
-    border-bottom: 1px solid rgba(0, 0, 0, 0.073);
+    border-bottom: 1px solid rgba(0, 0, 0, 0.14);
 }
 
 QPushButton[fqw="PushButton"]:disabled,
@@ -178,7 +178,7 @@ QToolButton[fqw="TransparentToggleToolButton"]:checked,
 QToolButton[fqw="CommandButton"]:checked {
     color: white;
     background-color: --ThemeColorPrimary;
-    border: 1px solid --ThemeColorLight1;
+    border: 1px solid --ThemeColorPrimary;
     border-bottom: 1px solid --ThemeColorDark1;
     border-radius: 5px;
     outline: none;
@@ -195,7 +195,7 @@ QToolButton[fqw="ToggleToolButton"]:checked:hover,
 QToolButton[fqw="TransparentToggleToolButton"]:checked:hover,
 QToolButton[fqw="CommandButton"]:checked:hover {
     background-color: --ThemeColorLight1;
-    border: 1px solid --ThemeColorLight2;
+    border: 1px solid --ThemeColorLight1;
     border-bottom: 1px solid --ThemeColorDark1;
 }
 
@@ -479,4 +479,13 @@ QPushButton[fqw="Chip"][hasIcon="false"] {
 
 QPushButton[fqw="Chip"][hasIcon="true"] {
     padding: 5px 34px 6px 36px;
+}
+
+QPushButton[fqw="PrimaryPushButton"][fqwDialogAction="true"],
+QPushButton[fqw="PrimaryPushButton"][fqwDialogAction="true"][hasIcon="false"] {
+    padding: 0px 12px;
+}
+
+QPushButton[fqw="PrimaryPushButton"][fqwDialogAction="true"][hasIcon="true"] {
+    padding: 0px 12px 0px 36px;
 }

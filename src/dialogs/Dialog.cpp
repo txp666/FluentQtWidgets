@@ -7,6 +7,7 @@
 #include <FluentQtWidgets/Widgets/Button.h>
 #include <FluentQtWidgets/Widgets/Label.h>
 
+#include "DialogActionLayout_p.h"
 #include "DialogShadow_p.h"
 
 #include <QtCore/QEvent>
@@ -125,18 +126,15 @@ Dialog::Dialog(QWidget *parent) : QDialog(parent)
     m_buttonGroup->setFixedHeight(81);
     m_vBoxLayout->addWidget(m_buttonGroup, 0, Qt::AlignBottom);
 
-    m_buttonLayout = new QHBoxLayout(m_buttonGroup);
-    m_buttonLayout->setContentsMargins(24, 24, 24, 24);
-    m_buttonLayout->setSpacing(12);
-
     // A plain QPushButton styled by #cancelButton in the dialog sheet, as in Python, not a Fluent PushButton.
     m_cancelButton = new QPushButton(tr("Cancel"), m_buttonGroup);
     m_cancelButton->setObjectName(QStringLiteral("cancelButton"));
     m_acceptButton = new PrimaryPushButton(tr("OK"), m_buttonGroup);
-    m_acceptButton->setAttribute(Qt::WA_LayoutUsesWidgetRect);
-    m_cancelButton->setAttribute(Qt::WA_LayoutUsesWidgetRect);
-    m_acceptButton->setAttribute(Qt::WA_MacShowFocusRect, false);
+    Private::initDialogActionButton(m_acceptButton, true);
+    Private::initDialogActionButton(m_cancelButton, false);
     m_acceptButton->setFocus();
+
+    m_buttonLayout = new Private::DialogActionLayout(m_buttonGroup, m_acceptButton, m_cancelButton);
     m_buttonLayout->addWidget(m_acceptButton, 1, Qt::AlignVCenter);
     m_buttonLayout->addWidget(m_cancelButton, 1, Qt::AlignVCenter);
 
@@ -560,9 +558,8 @@ MessageBoxBase::MessageBoxBase(QWidget *parent)
     // A plain QPushButton styled by #cancelButton in the dialog sheet, as in Python, not a Fluent PushButton.
     m_cancelButton = new QPushButton(tr("Cancel"), m_buttonGroup);
     m_cancelButton->setObjectName(QStringLiteral("cancelButton"));
-    m_acceptButton->setAttribute(Qt::WA_LayoutUsesWidgetRect);
-    m_cancelButton->setAttribute(Qt::WA_LayoutUsesWidgetRect);
-    m_acceptButton->setAttribute(Qt::WA_MacShowFocusRect, false);
+    Private::initDialogActionButton(m_acceptButton, true);
+    Private::initDialogActionButton(m_cancelButton, false);
     m_acceptButton->setFocus();
 
     // The centre widget takes its content's size, centred in the mask; a minimum size set on
@@ -580,9 +577,7 @@ MessageBoxBase::MessageBoxBase(QWidget *parent)
     m_vBoxLayout->addLayout(m_viewLayout, 1);
     m_vBoxLayout->addWidget(m_buttonGroup, 0, Qt::AlignBottom);
 
-    m_buttonLayout = new QHBoxLayout(m_buttonGroup);
-    m_buttonLayout->setContentsMargins(24, 24, 24, 24);
-    m_buttonLayout->setSpacing(12);
+    m_buttonLayout = new Private::DialogActionLayout(m_buttonGroup, m_acceptButton, m_cancelButton);
     m_buttonLayout->addWidget(m_acceptButton, 1, Qt::AlignVCenter);
     m_buttonLayout->addWidget(m_cancelButton, 1, Qt::AlignVCenter);
 
@@ -728,6 +723,10 @@ void MessageBox::adjustMessageSize()
     m_widget->ensurePolished();
     m_titleLabel->ensurePolished();
     m_messageLabel->ensurePolished();
+    if (m_buttonGroup && m_buttonLayout) {
+        m_buttonLayout->invalidate();
+        m_buttonGroup->setMinimumWidth(qMax(280, m_buttonLayout->minimumSize().width()));
+    }
     m_vBoxLayout->invalidate();
     m_widget->setFixedSize(m_widget->minimumSizeHint());
 }

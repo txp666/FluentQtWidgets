@@ -26,9 +26,9 @@ QToolButton[fqw="OutlinedToolButton"],
 QToolButton[fqw="TextToolButton"],
 QToolButton[fqw="RoundToolButton"],
 QToolButton[fqw="HyperlinkToolButton"] {
-    background: rgba(255, 255, 255, 0.0605);
-    border: 1px solid rgba(255, 255, 255, 0.053);
-    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(255, 255, 255, 0.068);
+    border: 1px solid rgba(255, 255, 255, 0.13);
+    border-top: 1px solid rgba(255, 255, 255, 0.19);
     border-radius: 5px;
     color: white;
     padding: 5px 12px 6px 12px;
@@ -141,7 +141,7 @@ QToolButton[fqw="FolderRemoveButton"]:pressed,
 QToolButton[fqw="SplitDropButton"]:pressed {
     color: rgba(255, 255, 255, 0.786);
     background: rgba(255, 255, 255, 0.0326);
-    border-top: 1px solid rgba(255, 255, 255, 0.053);
+    border-top: 1px solid rgba(255, 255, 255, 0.11);
 }
 
 QPushButton[fqw="PushButton"]:disabled,
@@ -184,8 +184,8 @@ QToolButton[fqw="TransparentToggleToolButton"]:checked,
 QToolButton[fqw="CommandButton"]:checked {
     color: black;
     background-color: --ThemeColorPrimary;
-    border: 1px solid --ThemeColorLight1;
-    border-bottom: 1px solid --ThemeColorLight2;
+    border: 1px solid --ThemeColorDark1;
+    border-bottom: 1px solid --ThemeColorDark2;
     border-radius: 5px;
     outline: none;
 }
@@ -201,8 +201,8 @@ QToolButton[fqw="ToggleToolButton"]:checked:hover,
 QToolButton[fqw="TransparentToggleToolButton"]:checked:hover,
 QToolButton[fqw="CommandButton"]:checked:hover {
     background-color: --ThemeColorDark1;
-    border: 1px solid --ThemeColorLight1;
-    border-bottom: 1px solid --ThemeColorLight2;
+    border: 1px solid --ThemeColorDark1;
+    border-bottom: 1px solid --ThemeColorDark3;
 }
 
 QPushButton[fqw="PrimaryPushButton"]:pressed,
@@ -471,4 +471,13 @@ QPushButton[fqw="Chip"][hasIcon="false"] {
 
 QPushButton[fqw="Chip"][hasIcon="true"] {
     padding: 5px 34px 6px 36px;
+}
+
+QPushButton[fqw="PrimaryPushButton"][fqwDialogAction="true"],
+QPushButton[fqw="PrimaryPushButton"][fqwDialogAction="true"][hasIcon="false"] {
+    padding: 0px 12px;
+}
+
+QPushButton[fqw="PrimaryPushButton"][fqwDialogAction="true"][hasIcon="true"] {
+    padding: 0px 12px 0px 36px;
 }

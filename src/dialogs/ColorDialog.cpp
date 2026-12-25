@@ -1,5 +1,7 @@
 #include <FluentQtWidgets/Dialogs/ColorDialog.h>
 
+#include "DialogActionLayout_p.h"
+
 #include <FluentQtWidgets/StyleSheet.h>
 #include <FluentQtWidgets/Theme.h>
 #include <FluentQtWidgets/Widgets/Button.h>
@@ -362,8 +364,8 @@ ColorDialog::ColorDialog(const QColor &color, const QString &title, QWidget *par
     m_cancelButton = new QPushButton(tr("Cancel"), m_buttonGroup);
     m_yesButton->setObjectName(QStringLiteral("yesButton"));
     m_cancelButton->setObjectName(QStringLiteral("cancelButton"));
-    m_yesButton->setFixedWidth(216);
-    m_cancelButton->setFixedWidth(216);
+    Private::initDialogActionButton(m_yesButton, true);
+    Private::initDialogActionButton(m_cancelButton, false);
 
     m_titleLabel = new QLabel(title, m_scrollWidget);
     m_huePanel = new HuePanel(m_color, m_scrollWidget);
@@ -531,8 +533,9 @@ void ColorDialog::initLayout()
     layout->addWidget(m_scrollArea, 1);
     layout->addWidget(m_buttonGroup, 0, Qt::AlignBottom);
 
-    m_yesButton->move(24, 25);
-    m_cancelButton->move(250, 25);
+    auto *btnLayout = new Private::DialogActionLayout(m_buttonGroup, m_yesButton, m_cancelButton);
+    btnLayout->addWidget(m_yesButton, 1, Qt::AlignVCenter);
+    btnLayout->addWidget(m_cancelButton, 1, Qt::AlignVCenter);
 }
 
 void ColorDialog::connectSignals()

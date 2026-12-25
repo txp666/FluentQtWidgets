@@ -173,6 +173,7 @@ set(FQW_SOURCES
     src/datetime/TimePicker.cpp
     src/dialogs/ColorDialog.cpp
     src/dialogs/Dialog.cpp
+    src/dialogs/DialogActionLayout.cpp
     src/dialogs/FolderListDialog.cpp
     src/layout/FlowLayout.cpp
     src/layout/VBoxLayout.cpp

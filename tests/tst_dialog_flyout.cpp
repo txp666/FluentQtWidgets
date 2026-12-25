@@ -308,9 +308,9 @@ class DialogFlyoutTest : public QObject
         QSignalSpy boxAccepted(&box, &QDialog::accepted);
         box.show();
         QVERIFY(QTest::qWaitForWindowExposed(&box));
-        // The 81 px row less its 1 px top border and 24 px margins leaves the buttons 32 px, as in
-        // Python: a font that asks for more (33 offscreen) is squeezed to 32, a smaller one keeps its hint.
-        QCOMPARE(box.yesButton()->height(), qMin(box.yesButton()->sizeHint().height(), 32));
+        // Both dialog action buttons are pinned to 32 px height inside the 81 px button row.
+        QCOMPARE(box.yesButton()->height(), 32);
+        QCOMPARE(box.cancelButton()->height(), 32);
         QTest::keyClick(box.yesButton(), Qt::Key_Return);
         QTRY_COMPARE(boxAccepted.count(), 1);
 
@@ -1513,6 +1513,231 @@ class DialogFlyoutTest : public QObject
             QCOMPARE(QColor(frame.pixel(3, midY)), face);
             // A 10 px radius leaves the pixel two in from the corner outside the frame; 7 px would not.
             QVERIFY(qAlpha(frame.pixel(2, 2)) < 32);
+        }
+    }
+
+    void dialogActionButtonsShareEqualGeometryAndSymmetricLayout()
+    {
+        QWidget parent;
+        parent.resize(900, 760);
+        parent.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&parent));
+
+        auto verifyUniformPair = [](QFrame *buttonGroup, QPushButton *yesBtn, QPushButton *cancelBtn,
+                                    const char *context) {
+            QVERIFY2(buttonGroup && yesBtn && cancelBtn, context);
+            const QRect yesRect = yesBtn->geometry();
+            const QRect cancelRect = cancelBtn->geometry();
+            QCOMPARE(yesRect.size(), cancelRect.size());
+            QCOMPARE(yesRect.height(), 32);
+            QCOMPARE(cancelRect.height(), 32);
+            QCOMPARE(yesRect.y(), cancelRect.y());
+            QCOMPARE(yesRect.left(), 24);
+            QCOMPARE(cancelRect.right(), buttonGroup->width() - 1 - 24);
+            const int gap = cancelRect.left() - yesRect.right() - 1;
+            QVERIFY2(gap == 12 || gap == 13,
+                     qPrintable(QStringLiteral("%1: unexpected center gap %2").arg(QLatin1String(context)).arg(gap)));
+        };
+
+        // 1. Dialog
+        {
+            FluentQt::Dialog dialog(QStringLiteral("Title"), QStringLiteral("Message"), &parent);
+            dialog.show();
+            QVERIFY(QTest::qWaitForWindowExposed(&dialog));
+            verifyUniformPair(dialog.buttonGroup(), dialog.yesButton(), dialog.cancelButton(), "Dialog");
+            QCOMPARE(dialog.yesButton()->property("fqwDialogAction").toBool(), true);
+            QCOMPARE(dialog.yesButton()->minimumWidth(), 0);
+            QCOMPARE(dialog.cancelButton()->minimumWidth(), 0);
+            dialog.close();
+        }
+
+        // 2. MessageBox with asymmetric long/short labels
+        {
+            FluentQt::MessageBox box(QStringLiteral("Update"), QStringLiteral("A new version is ready."), &parent);
+            box.yesButton()->setText(QStringLiteral("Download and install"));
+            box.cancelButton()->setText(QStringLiteral("Later"));
+            box.show();
+            QVERIFY(QTest::qWaitForWindowExposed(&box));
+            verifyUniformPair(box.buttonGroup(), box.yesButton(), box.cancelButton(), "MessageBox asymmetric");
+            QVERIFY(box.yesButton()->width() >= box.yesButton()->sizeHint().width());
+            QVERIFY(box.widget()->width() >= box.buttonGroup()->minimumWidth());
+            box.close();
+        }
+
+        // 3. MessageBoxBase across odd and even container widths (359, 360, 361) and hide -> re-show recovery
+        {
+            FluentQt::MessageBoxBase base(&parent);
+            base.yesButton()->setText(QStringLiteral("Download and install"));
+            base.cancelButton()->setText(QStringLiteral("Later"));
+            base.show();
+            QVERIFY(QTest::qWaitForWindowExposed(&base));
+
+            for (const int widgetWidth : {359, 360, 361}) {
+                base.widget()->setFixedWidth(widgetWidth);
+                base.layout()->activate();
+                base.vBoxLayout()->activate();
+                base.buttonLayout()->activate();
+                QCoreApplication::processEvents();
+                verifyUniformPair(base.buttonGroup(), base.yesButton(), base.cancelButton(),
+                                  qPrintable(QStringLiteral("MessageBoxBase width=%1").arg(widgetWidth)));
+            }
+
+            // Hide one button (inserts stretch), then re-show: 50:50 pair must cleanly restore.
+            base.hideCancelButton();
+            QCoreApplication::processEvents();
+            QVERIFY(base.cancelButton()->isHidden());
+            base.cancelButton()->show();
+            base.buttonLayout()->invalidate();
+            base.buttonLayout()->activate();
+            QCoreApplication::processEvents();
+            verifyUniformPair(base.buttonGroup(), base.yesButton(), base.cancelButton(),
+                              "MessageBoxBase hide->reshow");
+            base.close();
+        }
+
+        // 4. MessageBoxBase compact Y/N labels keep minimumWidth() == 0 and compact widget width < 160
+        {
+            FluentQt::MessageBoxBase compact(&parent);
+            compact.yesButton()->setText(QStringLiteral("Y"));
+            compact.cancelButton()->setText(QStringLiteral("N"));
+            compact.show();
+            QVERIFY(QTest::qWaitForWindowExposed(&compact));
+            QCOMPARE(compact.yesButton()->minimumWidth(), 0);
+            QCOMPARE(compact.cancelButton()->minimumWidth(), 0);
+            QVERIFY(compact.widget()->width() < 160);
+            verifyUniformPair(compact.buttonGroup(), compact.yesButton(), compact.cancelButton(),
+                              "MessageBoxBase Y/N");
+            compact.close();
+        }
+
+        // 5. ColorDialog: exact 213x32 symmetric buttons inside 486x81 buttonGroup at y = 25
+        {
+            FluentQt::ColorDialog colorDialog(Qt::cyan, QStringLiteral("Choose color"), &parent);
+            colorDialog.show();
+            QCoreApplication::processEvents();
+            QCOMPARE(colorDialog.buttonGroup()->size(), QSize(486, 81));
+            verifyUniformPair(colorDialog.buttonGroup(), colorDialog.yesButton(), colorDialog.cancelButton(),
+                              "ColorDialog");
+            QCOMPARE(colorDialog.yesButton()->geometry(), QRect(24, 25, 213, 32));
+            QCOMPARE(colorDialog.cancelButton()->geometry(), QRect(249, 25, 213, 32));
+            colorDialog.close();
+        }
+    }
+
+    void dialogActionButtonRenderedBoundariesMatchInLightAndDark()
+    {
+        QWidget parent;
+        parent.resize(800, 600);
+        parent.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&parent));
+
+        auto maxChannelDiff = [](const QColor &a, const QColor &b) {
+            return qMax(qAbs(a.red() - b.red()), qMax(qAbs(a.green() - b.green()), qAbs(a.blue() - b.blue())));
+        };
+
+        auto luma = [](const QColor &c) {
+            return 0.2126 * c.red() + 0.7152 * c.green() + 0.0722 * c.blue();
+        };
+
+        for (const bool dark : {false, true}) {
+            FluentQt::ThemeManager::instance()->setTheme(dark ? Theme::Dark : Theme::Light);
+
+            FluentQt::MessageBox box(QStringLiteral("Confirm"), QStringLiteral("Apply current configuration?"),
+                                     &parent);
+            box.yesButton()->setText(QStringLiteral("Apply changes"));
+            box.cancelButton()->setText(QStringLiteral("Cancel"));
+            box.show();
+            QVERIFY(QTest::qWaitForWindowExposed(&box));
+            QTRY_VERIFY(box.graphicsEffect() == nullptr);
+            QCoreApplication::processEvents();
+
+            const QImage image = box.buttonGroup()->grab().toImage().convertToFormat(QImage::Format_ARGB32);
+            const qreal dpr = image.devicePixelRatio() > 0.0 ? image.devicePixelRatio() : 1.0;
+
+            auto toImgX = [dpr, &image](int lx) {
+                return qBound(0, qRound(lx * dpr), image.width() - 1);
+            };
+            auto toImgY = [dpr, &image](int ly) {
+                return qBound(0, qRound(ly * dpr), image.height() - 1);
+            };
+
+            const QColor bg = image.pixelColor(toImgX(4), toImgY(6));
+
+            struct VisibleBox
+            {
+                int left = -1;
+                int right = -1;
+                int top = -1;
+                int bottom = -1;
+            };
+
+            auto measureVisible = [&](const QRect &logicalRect) {
+                VisibleBox vb;
+                const int scanLeft = toImgX(logicalRect.left() - 4);
+                const int scanRight = toImgX(logicalRect.right() + 4);
+                const int scanTop = toImgY(logicalRect.top() - 4);
+                const int scanBottom = toImgY(logicalRect.bottom() + 4);
+                const int midX = toImgX(logicalRect.center().x());
+                const int midY = toImgY(logicalRect.center().y());
+
+                for (int x = scanLeft; x <= scanRight; ++x) {
+                    if (maxChannelDiff(image.pixelColor(x, midY), bg) >= 16) {
+                        vb.left = x;
+                        break;
+                    }
+                }
+                for (int x = scanRight; x >= scanLeft; --x) {
+                    if (maxChannelDiff(image.pixelColor(x, midY), bg) >= 16) {
+                        vb.right = x;
+                        break;
+                    }
+                }
+                for (int y = scanTop; y <= scanBottom; ++y) {
+                    if (maxChannelDiff(image.pixelColor(midX, y), bg) >= 16) {
+                        vb.top = y;
+                        break;
+                    }
+                }
+                for (int y = scanBottom; y >= scanTop; --y) {
+                    if (maxChannelDiff(image.pixelColor(midX, y), bg) >= 16) {
+                        vb.bottom = y;
+                        break;
+                    }
+                }
+                return vb;
+            };
+
+            const QRect yesRect = box.yesButton()->geometry();
+            const QRect cancelRect = box.cancelButton()->geometry();
+            const VisibleBox yesBox = measureVisible(yesRect);
+            const VisibleBox cancelBox = measureVisible(cancelRect);
+
+            const QByteArray themeLabel = dark ? "dark" : "light";
+            QVERIFY2(yesBox.left >= 0 && yesBox.right > yesBox.left, themeLabel.constData());
+            QVERIFY2(cancelBox.left >= 0 && cancelBox.right > cancelBox.left, themeLabel.constData());
+            QCOMPARE(yesBox.right - yesBox.left + 1, cancelBox.right - cancelBox.left + 1);
+            QCOMPARE(yesBox.bottom - yesBox.top + 1, cancelBox.bottom - cancelBox.top + 1);
+
+            // Cancel button's top, bottom, left, right borders must contrast clearly (>= 32) against #buttonGroup.
+            const int cancelMidX = toImgX(cancelRect.center().x());
+            const int cancelMidY = toImgY(cancelRect.center().y());
+            QVERIFY2(maxChannelDiff(image.pixelColor(cancelMidX, cancelBox.top), bg) >= 32, themeLabel.constData());
+            QVERIFY2(maxChannelDiff(image.pixelColor(cancelMidX, cancelBox.bottom), bg) >= 32, themeLabel.constData());
+            QVERIFY2(maxChannelDiff(image.pixelColor(cancelBox.left, cancelMidY), bg) >= 32, themeLabel.constData());
+            QVERIFY2(maxChannelDiff(image.pixelColor(cancelBox.right, cancelMidY), bg) >= 32, themeLabel.constData());
+
+            // PrimaryPushButton's top and side borders must NOT be brighter than its interior fill.
+            const int yesMidX = toImgX(yesRect.center().x());
+            const int yesMidY = toImgY(yesRect.center().y());
+            const QColor yesFill = image.pixelColor(toImgX(yesRect.left() + 6), yesMidY);
+            const QColor yesTopBorder = image.pixelColor(yesMidX, yesBox.top);
+            const QColor yesLeftBorder = image.pixelColor(yesBox.left, yesMidY);
+            const QColor yesRightBorder = image.pixelColor(yesBox.right, yesMidY);
+            QVERIFY2(luma(yesTopBorder) <= luma(yesFill) + 1.0, themeLabel.constData());
+            QVERIFY2(luma(yesLeftBorder) <= luma(yesFill) + 1.0, themeLabel.constData());
+            QVERIFY2(luma(yesRightBorder) <= luma(yesFill) + 1.0, themeLabel.constData());
+
+            box.close();
         }
     }
 

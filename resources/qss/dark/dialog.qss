@@ -62,28 +62,30 @@ QFrame[fqw="MessageBox"] QLabel#contentLabel {
 }
 
 #cancelButton {
-    background: rgb(45, 45, 45);
-    border: 1px solid rgb(48, 48, 48);
-    border-top: 1px solid rgb(53, 53, 53);
+    color: #ffffff;
+    background: #343434;
+    border: 1px solid #484848;
+    border-top: 1px solid #565656;
     border-radius: 5px;
-    color: white;
     font: 14px --FontFamilies;
-    padding: 5px 9px 6px 9px;
+    padding: 0px 12px;
     outline: none;
 }
 
 #cancelButton:hover {
-    background: rgb(50, 50, 50);
+    background: #3d3d3d;
+    border: 1px solid #525252;
+    border-top: 1px solid #606060;
 }
 
 #cancelButton:pressed {
     color: rgba(255, 255, 255, 0.63);
-    background: rgb(39, 39, 39);
-    border: 1px solid rgb(48, 48, 48);
+    background: #2c2c2c;
+    border: 1px solid #454545;
 }
 
 #cancelButton:disabled {
-    color: rgba(255, 255, 255, 0.63);
-    background: rgb(59, 59, 59);
-    border: 1px solid rgb(80, 80, 80);
+    color: rgba(255, 255, 255, 0.36);
+    background: #2b2b2b;
+    border: 1px solid #3c3c3c;
 }
