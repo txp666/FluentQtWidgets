@@ -45,6 +45,7 @@ CardWidget::CardWidget(QWidget *parent) : QFrame(parent)
     m_backgroundAni = new QVariantAnimation(this);
     m_backgroundAni->setDuration(120);
     connect(m_backgroundAni, &QVariantAnimation::valueChanged, this, qOverload<>(&QWidget::update));
+    connect(ThemeManager::instance(), &ThemeManager::themeChangedFinished, this, qOverload<>(&QWidget::update));
 }
 
 int CardWidget::borderRadius() const { return m_borderRadius; }

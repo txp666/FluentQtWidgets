@@ -146,6 +146,7 @@ void ThemeManager::setAccentColor(const QColor &color)
         FluentStyleSheet::updateAll(effectiveTheme(), true);
     }
     emit accentColorChanged(m_accentColor);
+    emit themeChangedFinished();
 }
 
 void ThemeManager::applyTo(QApplication *application) const

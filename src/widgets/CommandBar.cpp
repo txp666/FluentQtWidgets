@@ -287,7 +287,10 @@ CommandBar::~CommandBar()
 {
     m_destroying = true;
     for (QWidget *widget : std::as_const(m_widgets)) {
-        detachCommandWidget(widget);
+        if (widget) {
+            disconnect(widget, nullptr, this, nullptr);
+            detachCommandWidget(widget);
+        }
     }
     const QList<QAction *> actions = m_actions + m_hiddenActions;
     for (QAction *action : actions) {
@@ -381,6 +384,18 @@ void CommandBar::addWidget(QWidget *widget)
     widget->setParent(this);
     m_customWidgets.append(widget);
     m_widgets.append(widget);
+    connect(widget, &QObject::destroyed, this, [this, widget]() {
+        if (m_destroying) {
+            return;
+        }
+        m_commandHiddenWidgets.remove(widget);
+        m_customWidgets.removeAll(widget);
+        m_widgets.removeAll(widget);
+        m_hiddenWidgets.removeAll(widget);
+        syncHeight();
+        relayoutWidgets();
+        QWidget::updateGeometry();
+    });
     widget->show();
     if (widget->size().isEmpty() && widget->sizeHint().isValid()) {
         widget->resize(widget->sizeHint());
@@ -409,6 +424,7 @@ void CommandBar::removeAction(QAction *action)
                 continue;
             }
             m_widgets.removeAt(i);
+            m_commandHiddenWidgets.remove(widget);
             detachCommandWidget(widget);
             widget->hide();
             widget->deleteLater();
@@ -425,6 +441,8 @@ void CommandBar::removeWidget(QWidget *widget)
     if (!widget || !m_customWidgets.removeOne(widget)) {
         return;
     }
+    disconnect(widget, nullptr, this, nullptr);
+    m_commandHiddenWidgets.remove(widget);
     widget->hide();
     m_widgets.removeOne(widget);
     widget->deleteLater();
@@ -432,6 +450,35 @@ void CommandBar::removeWidget(QWidget *widget)
     relayoutWidgets();
     QWidget::updateGeometry();
 }
+
+void CommandBar::setCommandWidgetVisible(QWidget *widget, bool visible)
+{
+    if (!widget || !m_widgets.contains(widget)) {
+        return;
+    }
+
+    if (visible) {
+        if (!m_commandHiddenWidgets.remove(widget)) {
+            return;
+        }
+    } else {
+        if (m_commandHiddenWidgets.contains(widget)) {
+            return;
+        }
+        m_commandHiddenWidgets.insert(widget);
+    }
+
+    syncHeight();
+    relayoutWidgets();
+    QWidget::updateGeometry();
+}
+
+bool CommandBar::isCommandWidgetVisible(QWidget *widget) const
+{
+    return widget && m_widgets.contains(widget) && !m_commandHiddenWidgets.contains(widget);
+}
+
+Qt::Alignment CommandBar::layoutAlignment() const { return m_layoutAlignment; }
 
 void CommandBar::addHiddenAction(QAction *action)
 {
@@ -513,23 +560,21 @@ MoreActionsButton *CommandBar::moreButton() const { return m_overflowButton; }
 
 int CommandBar::suitableWidth() const
 {
+    const QList<QWidget *> managed = managedWidgets();
     QList<int> widths;
-    widths.reserve(m_widgets.size() + (m_hiddenActions.isEmpty() ? 0 : 1));
-    for (QWidget *widget : m_widgets) {
-        if (!widget) {
-            continue;
-        }
+    widths.reserve(managed.size() + (m_hiddenActions.isEmpty() ? 0 : 1));
+    for (QWidget *widget : managed) {
         const QSize hint = widget->sizeHint().isValid() ? widget->sizeHint() : widget->minimumSizeHint();
         widths.append(qMax(widget->width(), hint.width()));
     }
     if (!m_hiddenActions.isEmpty()) {
         widths.append(m_overflowButton ? m_overflowButton->width() : MoreActionsButton().sizeHint().width());
     }
-    int width = 0;
+    int totalWidth = 0;
     for (int itemWidth : widths) {
-        width += itemWidth;
+        totalWidth += itemWidth;
     }
-    return width + m_spacing * qMax(static_cast<int>(widths.size()) - 1, 0);
+    return totalWidth + m_spacing * qMax(static_cast<int>(widths.size()) - 1, 0);
 }
 
 MenuAnimationType CommandBar::menuAnimation() const { return m_menuAnimation; }
@@ -604,6 +649,20 @@ void CommandBar::setSpaing(int spacing)
     setSpacing(spacing);
 }
 
+void CommandBar::setLayoutAlignment(Qt::Alignment alignment)
+{
+    Qt::Alignment horizontal = alignment & Qt::AlignHorizontal_Mask;
+    if (horizontal == Qt::Alignment()) {
+        horizontal = Qt::AlignLeft;
+    }
+    if (m_layoutAlignment == horizontal) {
+        return;
+    }
+
+    m_layoutAlignment = horizontal;
+    relayoutWidgets();
+}
+
 void CommandBar::setMenuDropDown(bool down)
 {
     m_menuAnimation = down ? MenuAnimationType::DropDown : MenuAnimationType::PullUp;
@@ -624,6 +683,7 @@ void CommandBar::clear()
     m_actions.clear();
     m_hiddenActions.clear();
     m_hiddenWidgets.clear();
+    m_commandHiddenWidgets.clear();
     m_customWidgets.clear();
     for (QWidget *widget : std::as_const(m_widgets)) {
         detachCommandWidget(widget);
@@ -683,24 +743,69 @@ void CommandBar::clearWidgets()
         if (!widget) {
             continue;
         }
+        disconnect(widget, nullptr, this, nullptr);
         detachCommandWidget(widget);
         widget->hide();
         widget->deleteLater();
     }
     m_widgets.clear();
     m_hiddenWidgets.clear();
+    m_commandHiddenWidgets.clear();
     if (m_overflowButton) {
         m_overflowButton->hide();
     }
 }
 
-void CommandBar::syncHeight()
+QList<QWidget *> CommandBar::managedWidgets() const
 {
-    int height = 0;
-    for (QWidget *widget : std::as_const(m_widgets)) {
+    QList<QWidget *> result;
+    result.reserve(m_widgets.size());
+    for (QWidget *widget : m_widgets) {
+        if (widget && !m_commandHiddenWidgets.contains(widget)) {
+            result.append(widget);
+        }
+    }
+    return result;
+}
+
+int CommandBar::layoutOriginX(const QList<QWidget *> &visibles, bool showOverflow) const
+{
+    const QMargins m = contentsMargins();
+    if (m_layoutAlignment & Qt::AlignLeft) {
+        return m.left();
+    }
+
+    QList<int> widths;
+    widths.reserve(visibles.size() + (showOverflow ? 1 : 0));
+    for (QWidget *widget : visibles) {
         if (!widget) {
             continue;
         }
+        const QSize hint = widget->sizeHint().isValid() ? widget->sizeHint() : widget->minimumSizeHint();
+        widths.append(widget->width() > 0 ? widget->width() : hint.width());
+    }
+    if (showOverflow && m_overflowButton) {
+        widths.append(m_overflowButton->width());
+    }
+
+    int totalW = 0;
+    for (int w : widths) {
+        totalW += w;
+    }
+    totalW += m_spacing * qMax(static_cast<int>(widths.size()) - 1, 0);
+
+    const int available = width() - m.left() - m.right();
+    if (m_layoutAlignment & Qt::AlignRight) {
+        return m.left() + qMax(0, available - totalW);
+    }
+    return m.left() + qMax(0, (available - totalW) / 2);
+}
+
+void CommandBar::syncHeight()
+{
+    int height = 0;
+    const QList<QWidget *> managed = managedWidgets();
+    for (QWidget *widget : managed) {
         const QSize hint = widget->sizeHint().isValid() ? widget->sizeHint() : widget->minimumSizeHint();
         height = qMax(height, qMax(widget->height(), hint.height()));
     }
@@ -721,46 +826,67 @@ void CommandBar::relayoutWidgets()
     }
 
     m_overflowButton->hide();
-    int visibleCount = static_cast<int>(m_widgets.size());
-    if (suitableWidth() > width()) {
-        int occupiedWidth = m_overflowButton->width();
+
+    for (QWidget *widget : std::as_const(m_widgets)) {
+        if (widget && m_commandHiddenWidgets.contains(widget)) {
+            widget->hide();
+        }
+    }
+
+    const QList<QWidget *> managed = managedWidgets();
+    const int h = height();
+    if (managed.isEmpty()) {
+        if (!m_hiddenActions.isEmpty()) {
+            const int x = layoutOriginX({}, true);
+            m_overflowButton->show();
+            m_overflowButton->move(x, (h - m_overflowButton->height()) / 2);
+        }
+        return;
+    }
+
+    const QMargins margins = contentsMargins();
+    const int availableWidth = width() - margins.left() - margins.right();
+    int visibleCount = static_cast<int>(managed.size());
+    if (suitableWidth() > availableWidth) {
+        int occupiedWidth = m_overflowButton->width() + m_spacing;
         visibleCount = 0;
 
-        for (int i = 0; i < m_widgets.size(); ++i) {
-            QWidget *widget = m_widgets.at(i);
+        for (int i = 0; i < managed.size(); ++i) {
+            QWidget *widget = managed.at(i);
             const QSize hint = widget->sizeHint().isValid() ? widget->sizeHint() : widget->minimumSizeHint();
             const int itemWidth = qMax(widget->width(), hint.width());
-            occupiedWidth += itemWidth;
-            if (i > 0) {
-                occupiedWidth += m_spacing;
-            }
-            if (occupiedWidth > width()) {
+            const int nextWidth = occupiedWidth + (i > 0 ? m_spacing : 0) + itemWidth;
+            if (nextWidth > availableWidth) {
                 break;
             }
+            occupiedWidth = nextWidth;
             visibleCount = i + 1;
         }
     }
 
-    int x = contentsMargins().left();
-    const int h = height();
-    for (int i = 0; i < m_widgets.size(); ++i) {
-        QWidget *widget = m_widgets.at(i);
+    const QList<QWidget *> visibles = managed.mid(0, visibleCount);
+    for (QWidget *widget : visibles) {
         const QSize hint = widget->sizeHint().isValid() ? widget->sizeHint() : widget->minimumSizeHint();
         if (widget->size().isEmpty() && hint.isValid()) {
             widget->resize(hint);
         }
-
-        if (i < visibleCount) {
-            widget->show();
-            widget->move(x, (h - widget->height()) / 2);
-            x += widget->width() + m_spacing;
-        } else {
-            widget->hide();
-            m_hiddenWidgets.append(widget);
-        }
     }
 
-    if (!m_hiddenActions.isEmpty() || visibleCount < m_widgets.size()) {
+    const bool showOverflow = !m_hiddenActions.isEmpty() || visibleCount < managed.size();
+    int x = layoutOriginX(visibles, showOverflow);
+    for (QWidget *widget : visibles) {
+        widget->show();
+        widget->move(x, (h - widget->height()) / 2);
+        x += widget->width() + m_spacing;
+    }
+
+    for (int i = visibleCount; i < managed.size(); ++i) {
+        QWidget *widget = managed.at(i);
+        widget->hide();
+        m_hiddenWidgets.append(widget);
+    }
+
+    if (showOverflow) {
         m_overflowButton->show();
         m_overflowButton->move(x, (h - m_overflowButton->height()) / 2);
     }
@@ -840,6 +966,7 @@ void CommandBar::trackAction(QAction *action)
                 continue;
             }
             m_widgets.removeAt(i);
+            m_commandHiddenWidgets.remove(widget);
             detachCommandWidget(widget);
             widget->hide();
             widget->deleteLater();

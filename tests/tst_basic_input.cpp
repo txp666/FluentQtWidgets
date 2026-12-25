@@ -1117,7 +1117,8 @@ class BasicInputTest : public QObject
 
         FluentQt::ThemeManager::instance()->setTheme(FluentQt::Theme::Light);
         auto sampleTrackColor = [indicator]() {
-            return FqwTest::render(indicator).pixelColor(32, indicator->height() / 2);
+            // Checked hidden indicator snaps sliderX to 25 (knob on the right), leaving x = 10 on the track.
+            return FqwTest::render(indicator).pixelColor(10, indicator->height() / 2);
         };
         auto fuzzyCompareColor = [](const QColor &actual, const QColor &expected) {
             return qAbs(actual.red() - expected.red()) <= 2 && qAbs(actual.green() - expected.green()) <= 2 &&
@@ -1178,6 +1179,70 @@ class BasicInputTest : public QObject
         FqwTest::sendMouse(&button, QEvent::MouseButtonPress, inside, Qt::LeftButton, Qt::LeftButton);
         FqwTest::sendMouse(&button, QEvent::MouseButtonRelease, inside, Qt::LeftButton, Qt::NoButton);
         QVERIFY(button.isChecked());
+    }
+
+    void switchIndicatorAnimatesKnobStretchAndDragToggles()
+    {
+        SwitchButton button(QStringLiteral("Switch"));
+        auto *indicator = button.indicator();
+        QVERIFY(indicator != nullptr);
+
+        // Hidden state snaps immediately to Win11 normal / hover / pressed capsule metrics.
+        QCOMPARE(indicator->knobWidth(), 12.0);
+        QCOMPARE(indicator->knobHeight(), 12.0);
+
+        indicator->setHover(true);
+        QCOMPARE(indicator->knobWidth(), 14.0);
+        QCOMPARE(indicator->knobHeight(), 14.0);
+
+        indicator->setDown(true);
+        QCOMPARE(indicator->knobWidth(), 17.0);
+        QCOMPARE(indicator->knobHeight(), 14.0);
+
+        indicator->setDown(false);
+        indicator->setHover(false);
+        QCOMPARE(indicator->knobWidth(), 12.0);
+        QCOMPARE(indicator->knobHeight(), 12.0);
+
+        // Interactive drag tests on a shown widget.
+        button.resize(120, 22);
+        button.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&button));
+        QVERIFY(FqwTest::waitForAnimations(indicator));
+
+        QSignalSpy checkedSpy(&button, &SwitchButton::checkedChanged);
+
+        // Short drag (< midpoint 15.0) snaps back without toggling.
+        indicator->startDrag(10.0, true);
+        QVERIFY(indicator->moveDrag(16.0)); // sliderX = 5 + 6 = 11.0 (< 15.0)
+        QCOMPARE(indicator->sliderX(), 11.0);
+        QVERIFY(indicator->endDrag());
+        QVERIFY(!button.isChecked());
+        QCOMPARE(checkedSpy.count(), 0);
+        QVERIFY(FqwTest::waitForAnimations(indicator));
+        QCOMPARE(indicator->sliderX(), 5.0);
+
+        // Drag past midpoint (>= 15.0) toggles OFF -> ON.
+        indicator->startDrag(10.0, true);
+        QVERIFY(indicator->moveDrag(24.0)); // sliderX = 5 + 14 = 19.0 (>= 15.0)
+        QVERIFY(indicator->sliderX() >= 15.0);
+        QVERIFY(indicator->endDrag());
+        QVERIFY(button.isChecked());
+        QCOMPARE(checkedSpy.count(), 1);
+        QVERIFY(FqwTest::waitForAnimations(indicator));
+        QCOMPARE(indicator->sliderX(), 25.0);
+        QCOMPARE(indicator->checkedProgress(), 1.0);
+
+        // Drag back below midpoint (< 15.0) toggles ON -> OFF.
+        indicator->startDrag(30.0, true);
+        QVERIFY(indicator->moveDrag(14.0)); // sliderX = 25 - 16 = 9.0 (< 15.0)
+        QVERIFY(indicator->sliderX() < 15.0);
+        QVERIFY(indicator->endDrag());
+        QVERIFY(!button.isChecked());
+        QCOMPARE(checkedSpy.count(), 2);
+        QVERIFY(FqwTest::waitForAnimations(indicator));
+        QCOMPARE(indicator->sliderX(), 5.0);
+        QCOMPARE(indicator->checkedProgress(), 0.0);
     }
 
     // Python applies no style sheet to Slider, which paints itself, so it is as tall as its 22 px

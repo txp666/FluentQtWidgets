@@ -27,6 +27,9 @@ class FQW_API SwitchIndicator : public QToolButton
 {
     Q_OBJECT
     Q_PROPERTY(qreal sliderX READ sliderX WRITE setSliderX)
+    Q_PROPERTY(qreal knobWidth READ knobWidth WRITE setKnobWidth)
+    Q_PROPERTY(qreal knobHeight READ knobHeight WRITE setKnobHeight)
+    Q_PROPERTY(qreal checkedProgress READ checkedProgress WRITE setCheckedProgress)
     Q_PROPERTY(QColor lightCheckedColor READ lightCheckedColor WRITE setLightCheckedColor)
     Q_PROPERTY(QColor darkCheckedColor READ darkCheckedColor WRITE setDarkCheckedColor)
 
@@ -34,8 +37,15 @@ class FQW_API SwitchIndicator : public QToolButton
     explicit SwitchIndicator(QWidget *parent = nullptr);
 
     qreal sliderX() const;
+    qreal knobWidth() const;
+    qreal knobHeight() const;
+    qreal checkedProgress() const;
     QColor lightCheckedColor() const;
     QColor darkCheckedColor() const;
+
+    void startDrag(qreal x, bool updateDown = false);
+    bool moveDrag(qreal x);
+    bool endDrag();
 
   signals:
     void checkedChanged(bool checked);
@@ -48,24 +58,45 @@ class FQW_API SwitchIndicator : public QToolButton
     void setDarkCheckedColor(const QColor &color);
     void setCheckedColor(const QColor &light, const QColor &dark);
     void setSliderX(qreal x);
+    void setKnobWidth(qreal width);
+    void setKnobHeight(qreal height);
+    void setCheckedProgress(qreal progress);
 
   protected:
     QSize sizeHint() const override;
+    bool event(QEvent *event) override;
     void paintEvent(QPaintEvent *event) override;
+    void mousePressEvent(QMouseEvent *event) override;
+    void mouseMoveEvent(QMouseEvent *event) override;
     void mouseReleaseEvent(QMouseEvent *event) override;
 
   private:
     void animateToState();
+    void updateKnobSize();
+    QRectF knobRect() const;
+    QColor offBackgroundColor() const;
+    QColor onBackgroundColor() const;
     QColor backgroundColor() const;
     QColor borderColor() const;
     QColor sliderColor() const;
     QColor fallbackCheckedColor() const;
 
     qreal m_sliderX = 5.0;
+    qreal m_knobWidth = 12.0;
+    qreal m_knobHeight = 12.0;
+    qreal m_checkedProgress = 0.0;
     bool m_isPressed = false;
     bool m_isHover = false;
+    bool m_isPressActive = false;
+    bool m_isDragging = false;
+    qreal m_dragStartX = 0.0;
+    qreal m_dragStartSliderX = 5.0;
     QColor m_lightCheckedColor;
     QColor m_darkCheckedColor;
+    QPropertyAnimation *m_slideAni = nullptr;
+    QPropertyAnimation *m_knobWidthAni = nullptr;
+    QPropertyAnimation *m_knobHeightAni = nullptr;
+    QPropertyAnimation *m_checkedAni = nullptr;
 };
 
 class FQW_API SwitchButton : public QWidget

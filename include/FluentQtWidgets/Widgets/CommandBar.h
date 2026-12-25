@@ -8,6 +8,7 @@
 #include <FluentQtWidgets/Widgets/ToolTip.h>
 
 #include <QtCore/QList>
+#include <QtCore/QSet>
 #include <QtCore/QSize>
 #include <QtCore/Qt>
 #include <QtGui/QAction>
@@ -110,6 +111,7 @@ class FQW_API CommandBar : public QFrame
     Q_PROPERTY(QSize iconSize READ iconSize WRITE setIconSize)
     Q_PROPERTY(int spacing READ spacing WRITE setSpacing)
     Q_PROPERTY(bool menuDropDown READ isMenuDropDown WRITE setMenuDropDown)
+    Q_PROPERTY(Qt::Alignment layoutAlignment READ layoutAlignment WRITE setLayoutAlignment)
 
   public:
     explicit CommandBar(QWidget *parent = nullptr);
@@ -125,6 +127,9 @@ class FQW_API CommandBar : public QFrame
     void addWidget(QWidget *widget);
     void removeAction(QAction *action);
     void removeWidget(QWidget *widget);
+    void setCommandWidgetVisible(QWidget *widget, bool visible);
+    bool isCommandWidgetVisible(QWidget *widget) const;
+    Qt::Alignment layoutAlignment() const;
 
     void addHiddenAction(QAction *action);
     QAction *addHiddenAction(const QIcon &icon, const QString &text);
@@ -152,6 +157,7 @@ class FQW_API CommandBar : public QFrame
     void setIconSize(const QSize &size);
     void setSpacing(int spacing);
     void setSpaing(int spacing);
+    void setLayoutAlignment(Qt::Alignment alignment);
     virtual void setMenuDropDown(bool down);
     void resizeToSuitableWidth();
     void clear();
@@ -171,6 +177,8 @@ class FQW_API CommandBar : public QFrame
     QList<QAction *> m_hiddenActions;
     QList<QWidget *> m_customWidgets;
     QList<QWidget *> m_hiddenWidgets;
+    QSet<QWidget *> m_commandHiddenWidgets;
+    Qt::Alignment m_layoutAlignment = Qt::AlignLeft;
     Qt::ToolButtonStyle m_toolButtonStyle = Qt::ToolButtonIconOnly;
     bool m_buttonTight = false;
     QSize m_iconSize = QSize(16, 16);
@@ -185,6 +193,8 @@ class FQW_API CommandBar : public QFrame
     void relayoutWidgets();
     void syncHeight();
     void trackAction(QAction *action);
+    QList<QWidget *> managedWidgets() const;
+    int layoutOriginX(const QList<QWidget *> &visibles, bool showOverflow) const;
 };
 
 class FQW_API CommandViewMenu : public CommandMenu

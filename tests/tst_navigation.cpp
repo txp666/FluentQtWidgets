@@ -1080,6 +1080,39 @@ class NavigationTest : public QObject
         QVERIFY(home->isSelected());
     }
 
+    void breadcrumbSetItemTextRelayoutsSiblingsWithoutOverlap()
+    {
+        QWidget host;
+        auto *breadcrumb = new BreadcrumbBar(&host);
+        breadcrumb->addItem(QStringLiteral("home"), QStringLiteral("Home"));
+        breadcrumb->addItem(QStringLiteral("docs"), QStringLiteral("Docs"));
+        breadcrumb->addItem(QStringLiteral("report"), QStringLiteral("Report"));
+        breadcrumb->resize(800, breadcrumb->height());
+        host.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&host));
+
+        BreadcrumbItem *home = breadcrumb->itemAt(0);
+        BreadcrumbItem *docs = breadcrumb->itemAt(1);
+        BreadcrumbItem *report = breadcrumb->itemAt(2);
+        QCOMPARE(docs->x(), home->x() + home->width());
+        QCOMPARE(report->x(), docs->x() + docs->width());
+
+        breadcrumb->setItemText(QStringLiteral("home"), QStringLiteral("Very Long Root Folder Name"));
+        QVERIFY(home->geometry().right() < docs->geometry().left());
+        QCOMPARE(docs->x(), home->x() + home->width());
+        QVERIFY(docs->geometry().right() < report->geometry().left());
+        QCOMPARE(report->x(), docs->x() + docs->width());
+
+        breadcrumb->setItemText(QStringLiteral("home"), QStringLiteral("H"));
+        QCOMPARE(docs->x(), home->x() + home->width());
+        QCOMPARE(report->x(), docs->x() + docs->width());
+
+        QFont big = breadcrumb->font();
+        big.setPixelSize(28);
+        breadcrumb->setFont(big);
+        QCOMPARE(breadcrumb->height(), home->height());
+    }
+
     void pivotKeepsDisplayOrder()
     {
         Pivot pivot;

@@ -361,6 +361,28 @@ class ThemeTest : public QObject
                  QStringLiteral("選擇日期"));
     }
 
+    void accentColorChangeEmitsThemeChangedFinished()
+    {
+        auto *manager = FluentQt::ThemeManager::instance();
+        const QColor firstColor(QStringLiteral("#336699"));
+        const QColor secondColor(QStringLiteral("#993366"));
+
+        manager->setAccentColor(firstColor);
+        QSignalSpy finishedSpy(manager, &FluentQt::ThemeManager::themeChangedFinished);
+        QSignalSpy accentSpy(manager, &FluentQt::ThemeManager::accentColorChanged);
+
+        // Same color and invalid color must not emit.
+        manager->setAccentColor(firstColor);
+        manager->setAccentColor(QColor());
+        QCOMPARE(accentSpy.count(), 0);
+        QCOMPARE(finishedSpy.count(), 0);
+
+        // New valid color emits both signals once.
+        manager->setAccentColor(secondColor);
+        QCOMPARE(accentSpy.count(), 1);
+        QCOMPARE(finishedSpy.count(), 1);
+    }
+
   private:
     std::optional<FqwTest::GlobalState> m_globalState;
 };

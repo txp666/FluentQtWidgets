@@ -261,6 +261,7 @@ void BreadcrumbBar::setItemText(const QString &routeKey, const QString &text)
 {
     if (BreadcrumbItem *item = this->item(routeKey)) {
         item->setText(text);
+        updateGeometry();
     }
 }
 
@@ -391,8 +392,13 @@ void BreadcrumbBar::changeEvent(QEvent *event)
     m_elideButton->setFixedSize(s, s);
 
     // The items follow the bar's font through Qt's font propagation, as Python's setFont() sets it on each
+    int height = 0;
     for (BreadcrumbItem *item : std::as_const(m_items)) {
         item->setFont(font());
+        height = std::max(height, item->height());
+    }
+    if (height > 0) {
+        setFixedHeight(height);
     }
     updateGeometry();
 }

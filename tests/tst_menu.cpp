@@ -571,6 +571,82 @@ class MenuTest : public QObject
         }
     }
 
+    void commandBarOverflowAlignmentAndWidgetVisibility()
+    {
+        QWidget host;
+        auto *bar = new CommandBar(&host);
+        bar->addAction(FluentIcon::Mail, QStringLiteral("Mail"));
+        bar->addAction(FluentIcon::Save, QStringLiteral("Save"));
+        bar->addAction(FluentIcon::Copy, QStringLiteral("Copy"));
+        bar->addAction(FluentIcon::Edit, QStringLiteral("Edit"));
+        auto *customWidget = new QWidget;
+        customWidget->setFixedSize(60, 34);
+        bar->addWidget(customWidget);
+
+        host.resize(500, 100);
+        host.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&host));
+
+        // 1. Overflow boundary widths: moreButton never overflows past bar->width().
+        const int fullWidth = bar->suitableWidth();
+        for (int w = fullWidth; w >= bar->moreButton()->width(); --w) {
+            bar->resize(w, bar->height());
+            QCoreApplication::processEvents();
+            if (!bar->moreButton()->isHidden()) {
+                QVERIFY2(bar->moreButton()->geometry().right() < bar->width(),
+                         qPrintable(QStringLiteral("moreButton right=%1 exceeded width=%2")
+                                        .arg(bar->moreButton()->geometry().right())
+                                        .arg(bar->width())));
+            }
+            for (CommandButton *btn : bar->commandButtons()) {
+                if (!btn->isHidden()) {
+                    QVERIFY2(btn->geometry().right() < bar->width(),
+                             qPrintable(QStringLiteral("button right=%1 exceeded width=%2")
+                                            .arg(btn->geometry().right())
+                                            .arg(bar->width())));
+                }
+            }
+        }
+
+        // 2. Layout alignment: Left, HCenter, Right.
+        const int wideWidth = fullWidth + 120;
+        bar->resize(wideWidth, bar->height());
+        QCoreApplication::processEvents();
+        QCOMPARE(bar->layoutAlignment(), Qt::AlignLeft);
+        QCOMPARE(bar->commandButtons().first()->geometry().left(), 0);
+
+        bar->setLayoutAlignment(Qt::AlignHCenter);
+        QCOMPARE(bar->layoutAlignment(), Qt::AlignHCenter);
+        QCOMPARE(bar->commandButtons().first()->geometry().left(), (wideWidth - fullWidth) / 2);
+
+        bar->setLayoutAlignment(Qt::AlignRight);
+        QCOMPARE(bar->layoutAlignment(), Qt::AlignRight);
+        QCOMPARE(customWidget->geometry().right(), wideWidth - 1);
+
+        bar->setLayoutAlignment(Qt::AlignLeft);
+
+        // 3. setCommandWidgetVisible excludes widget from visible bar, suitableWidth(), and overflow menu.
+        QVERIFY(bar->isCommandWidgetVisible(customWidget));
+        bar->setCommandWidgetVisible(customWidget, false);
+        QVERIFY(!bar->isCommandWidgetVisible(customWidget));
+        QVERIFY(customWidget->isHidden());
+        QCOMPARE(bar->suitableWidth(), fullWidth - customWidget->width() - bar->spacing());
+        QVERIFY(!bar->hiddenWidgets().contains(customWidget));
+
+        // Even when narrowed into overflow, the explicitly hidden widget stays out of hiddenWidgets().
+        bar->resize(100, bar->height());
+        QCoreApplication::processEvents();
+        QVERIFY(customWidget->isHidden());
+        QVERIFY(!bar->hiddenWidgets().contains(customWidget));
+
+        // Restoring visibility brings it back to suitableWidth() and visible layout.
+        bar->resize(wideWidth, bar->height());
+        bar->setCommandWidgetVisible(customWidget, true);
+        QVERIFY(bar->isCommandWidgetVisible(customWidget));
+        QVERIFY(!customWidget->isHidden());
+        QCOMPARE(bar->suitableWidth(), fullWidth);
+    }
+
   private:
     std::optional<FqwTest::GlobalState> m_globalState;
 };
