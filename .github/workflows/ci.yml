@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+
 env:
   # One Qt for every job and for the local builds. aqtinstall comes from GitHub until a release reads
   # the Windows x64 repository layout of Qt 6.11 and later (miurahr/aqtinstall#1000).
@@ -35,6 +39,12 @@ jobs:
           version: ${{ env.QT_VERSION }}
           aqtsource: ${{ env.AQT_SOURCE }}
           modules: "qtmultimedia"
+
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libva-dev
 
       - name: Configure
         run: cmake -S . -B build -DFQW_BUILD_EXAMPLES=ON -DFQW_BUILD_TESTS=ON
@@ -109,6 +119,12 @@ jobs:
           version: ${{ env.QT_VERSION }}
           aqtsource: ${{ env.AQT_SOURCE }}
           modules: "qtmultimedia"
+
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libva-dev
 
       - name: Configure
         run: cmake -S . -B build -DFQW_BUILD_EXAMPLES=ON -DFQW_BUILD_TESTS=OFF
