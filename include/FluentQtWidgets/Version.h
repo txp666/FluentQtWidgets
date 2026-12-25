@@ -5,7 +5,7 @@
 namespace FluentQt {
 
 #ifndef FQW_VERSION
-#define FQW_VERSION "0.3.2"
+#define FQW_VERSION "0.3.3"
 #endif
 
 inline QString libraryVersion()

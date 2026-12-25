@@ -1,11 +1,25 @@
 # Changelog
 
-## Unreleased
+## 0.3.3
+
+### API additions
+
+- `CommandBar::setLayoutAlignment()` / `layoutAlignment()` (property `layoutAlignment`) aligns command bar items left, centred or right within the bar.
+- `CommandBar::setCommandWidgetVisible()` / `isCommandWidgetVisible()` hides or restores individual command bar widgets while excluding hidden items from `suitableWidth()` and the overflow menu.
+- `SwitchIndicator` exposes `knobWidth`, `knobHeight` and `checkedProgress` properties together with `startDrag()`, `moveDrag()` and `endDrag()` for interactive knob dragging.
 
 ### Behaviour fixes
 
-- `SpinBox` and `DoubleSpinBox` restore their editable text geometry after a narrow parent layout expands on Qt 6.12.0, including compact controls.
+- Dialog action buttons (`Dialog`, `MessageBoxBase`, `MessageBox`, `ColorDialog`) share a 32 px height, equal widths (reserving room for the wider label and absorbing odd widths into the centre gap), symmetric 24 px outer margins in `ColorDialog`, and clearer four-sided `#cancelButton` borders in both themes; `PrimaryPushButton` drops its brighter `--ThemeColorLight1`/`Light2` outer rim and `PushButton` sharpens its elevation border.
+- `SwitchButton` and `SwitchIndicator` animate the Win11 hover/pressed capsule stretch (`12×12` → `14×14` → `17×14`), cross-fade track/border/thumb colours via `checkedProgress`, and support dragging the thumb across the midpoint to toggle.
+- `CommandBar` reserves the spacing before its overflow button so the more-actions button no longer clips 4 px past the right edge at narrow widths, and handles empty visible-widget sets cleanly when only hidden actions are present.
+- `BreadcrumbBar::setItemText()` triggers `updateGeometry()` immediately so sibling items relayout without overlapping, and `BreadcrumbBar::changeEvent()` updates its fixed height on font changes.
+- `ThemeManager::setAccentColor()` emits `themeChangedFinished()` after `accentColorChanged()`, and `CardWidget` repaints on `themeChangedFinished()`.
 - Sorted `TableView`, `TableWidget`, `TreeView` and `TreeWidget` headers show the Fluent chevron as the sort indicator, black in the light theme and white in the dark. The style sheets pointed at `images/table_view/Down_*.svg` and `Up_*.svg`, which the resources lacked, so every sortable view logged `qt.svg: Cannot open file ':/qfluentwidgets/images/table_view/Down_black.svg'` and drew no chevron. The four icons come from PyQt-Fluent-Widgets.
+
+### Project
+
+- CI and Gallery release archives build with Qt 6.12.1 (was 6.12.0), picking up the upstream fix for `QTBUG-151308`, and `SpinBox` drops its Qt 6.12.0 `EditFieldKeeper` workaround in favour of Qt's native edit-field layout (keeping a native `QEvent::StyleChange` refresh on `setSymbolVisible()`).
 
 ## 0.3.2
 
